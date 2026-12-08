@@ -25,18 +25,27 @@
     --color-error-container: #ffdad6;
     --color-outline: #6d7a72;
     --color-primary-fixed: #85f8c4;
+    --color-on-primary-fixed: #002114;
     --color-primary-fixed-dim: #68dba9;
     --color-on-primary-fixed-variant: #005137;
     --color-secondary-fixed-dim: #bec6e0;
     --color-surface-dim: #cbdbf5;
     --color-surface-variant: #d3e4fe;
     --color-surface-tint: #006c4a;
-    --color-surface-bright: #f8f9ff;
     --color-tertiary: #006947;
     --color-tertiary-container: #00855b;
 
+    /* Tokens clínicos Storefront */
+    --color-clinical-bg: #f6f9f8;
+    --color-clinical-border: #dce5e1;
+    --color-clinical-ink: #10201b;
+    --color-clinical-muted: #4b6059;
+    --color-clinical-mint: #e7f4ef;
+    --color-clinical-teal: #0d6e8a;
+
     /* Fuentes */
     --font-sans: 'Inter', sans-serif;
+    --font-display: 'Plus Jakarta Sans', 'Inter', sans-serif;
     --font-mono: 'JetBrains Mono', monospace;
 
     /* Tipografía custom */
@@ -58,6 +67,43 @@
 /* Base styles */
 * {
     font-family: var(--font-sans);
+}
+
+.font-display {
+    font-family: var(--font-display);
+}
+
+.tabular-nums {
+    font-variant-numeric: tabular-nums;
+}
+
+.scrollbar-none {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+    display: none;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    outline: 2px solid #00684a;
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
 }
 
 .font-headline-sm {

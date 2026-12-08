@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/authStore';
 import { useBrandingStore, applyThemeVariables } from '@/stores/brandingStore';
-import { useStoreSettings } from '@/features/settings/hooks/useStoreSettings';
+import { useStoreSettings } from '@/features/backoffice/settings/hooks/useStoreSettings';
 import { toast } from '@/stores/toastStore';
 
 export default function Login() {
@@ -99,7 +99,7 @@ export default function Login() {
                     `Bienvenido, ${profile?.full_name || authData.user.email?.split('@')[0]}`,
                     'Sesión Iniciada'
                 );
-                navigate('/');
+                navigate('/admin');
             }
         } catch (err: any) {
             setError(err.message || 'Ocurrió un error inesperado al conectar con el servidor.');
@@ -115,7 +115,7 @@ export default function Login() {
         setIsSendingForgot(true);
         try {
             const { error: resetError } = await supabase.auth.resetPasswordForEmail(forgotEmail.trim(), {
-                redirectTo: window.location.origin + '/login',
+                redirectTo: window.location.origin + '/admin/login',
             });
 
             if (resetError) {
@@ -143,16 +143,16 @@ export default function Login() {
                 <div className="hidden lg:flex lg:col-span-6 flex-col justify-between h-full py-6 pr-6">
                     <div>
                         {/* Insignia de estado */}
-                        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/10 text-primary-fixed text-xs font-bold uppercase tracking-wider mb-8 backdrop-blur-md">
+                        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/10 text-primary-fixed text-xs font-semibold mb-8 backdrop-blur-md">
                             <span className="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
-                            PharmaCore v2.0 • Edición Cloud
+                            PharmaCore v2.0 · Edición Cloud
                         </div>
 
-                        <h1 className="text-4xl xl:text-5xl font-black text-white tracking-tight leading-tight">
+                        <h1 className="font-display text-4xl xl:text-5xl font-extrabold text-white tracking-tight leading-tight">
                             Gestión farmacéutica inteligente, ágil y segura.
                         </h1>
 
-                        <p className="mt-4 text-base text-slate-400 leading-relaxed font-normal">
+                        <p className="mt-4 text-base text-slate-300/90 leading-relaxed font-normal max-w-lg">
                             Punto de venta de alta velocidad con deducción automática de lotes FEFO, arqueos de caja en tiempo real y gobierno de permisos por rol.
                         </p>
 
@@ -163,7 +163,7 @@ export default function Login() {
                                     <span className="material-symbols-outlined text-xl">event_upcoming</span>
                                 </div>
                                 <div className="min-w-0">
-                                    <h4 className="text-xs font-bold text-white uppercase tracking-wider">Trazabilidad FEFO</h4>
+                                    <h4 className="font-display text-xs font-bold text-white">Trazabilidad FEFO</h4>
                                     <p className="text-xs text-slate-400 truncate">Venta automática por lotes según fecha de caducidad más cercana</p>
                                 </div>
                             </div>
@@ -173,8 +173,8 @@ export default function Login() {
                                     <span className="material-symbols-outlined text-xl">shield_person</span>
                                 </div>
                                 <div className="min-w-0">
-                                    <h4 className="text-xs font-bold text-white uppercase tracking-wider">Seguridad y Roles RBAC</h4>
-                                    <p className="text-xs text-slate-400 truncate">33 permisos ortogonales para control de turnos y anulación</p>
+                                    <h4 className="font-display text-xs font-bold text-white">Seguridad y Roles RBAC</h4>
+                                    <p className="text-xs text-slate-400 truncate">Permisos granulares por rol para control de turnos y anulación</p>
                                 </div>
                             </div>
 
@@ -183,7 +183,7 @@ export default function Login() {
                                     <span className="material-symbols-outlined text-xl">cloud_sync</span>
                                 </div>
                                 <div className="min-w-0">
-                                    <h4 className="text-xs font-bold text-white uppercase tracking-wider">Sincronización Continua</h4>
+                                    <h4 className="font-display text-xs font-bold text-white">Sincronización Continua</h4>
                                     <p className="text-xs text-slate-400 truncate">Inventario, comprobantes y reportes respaldados en Supabase Cloud</p>
                                 </div>
                             </div>
@@ -216,12 +216,12 @@ export default function Login() {
                                 )}
                             </div>
 
-                            <h2 className="text-2xl font-black text-white tracking-tight uppercase leading-tight">
+                            <h2 className="font-display text-2xl font-extrabold text-white tracking-tight leading-tight">
                                 {effectiveStoreName}
                             </h2>
                             <div className="flex items-center gap-1.5 mt-1">
                                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
-                                <span className="text-[11px] font-bold uppercase tracking-wider text-primary-fixed">
+                                <span className="text-xs font-semibold text-primary-fixed">
                                     {systemSubtitle || 'ERP Clinical'}
                                 </span>
                             </div>
@@ -243,8 +243,8 @@ export default function Login() {
                         {/* Formulario */}
                         <form onSubmit={handleLogin} className="space-y-4">
                             <div>
-                                <label className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
-                                    Correo Electrónico
+                                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                                    Correo electrónico
                                 </label>
                                 <div className="relative">
                                     <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -255,7 +255,7 @@ export default function Login() {
                                         value={email}
                                         onChange={(e) => setEmail(e.target.value)}
                                         placeholder="usuario@farmacia.com"
-                                        className="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-950/60 border border-slate-800 text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all"
+                                        className="w-full h-11 pl-10 pr-4 rounded-xl bg-slate-950/60 border border-slate-800 text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all"
                                         required
                                         autoComplete="email"
                                     />
@@ -264,7 +264,7 @@ export default function Login() {
 
                             <div>
                                 <div className="flex items-center justify-between mb-1.5">
-                                    <label className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                                    <label className="text-xs font-semibold text-slate-300">
                                         Contraseña
                                     </label>
                                     <button

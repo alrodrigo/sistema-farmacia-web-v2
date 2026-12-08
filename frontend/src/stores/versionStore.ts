@@ -47,7 +47,7 @@ export const useVersionStore = create<VersionState>((set) => ({
 
 // Poller periódico inteligente de versión
 export function initVersionChecker(intervalMs = 1000 * 60 * 5) { // Cada 5 min
-    if (typeof window === 'undefined') return () => {};
+    if (typeof window === 'undefined' || import.meta.env.DEV) return () => {};
 
     let isChecking = false;
 

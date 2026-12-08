@@ -9,6 +9,7 @@ frontend/dist/
 
 # Local Environment & Secrets
 .env
+.env.local
 .env.*
 !.env.example
 *.local
@@ -32,3 +33,13 @@ pnpm-debug.log*
 Thumbs.db
 *.swp
 *.swo
+
+# para la migracion
+scripts/migration/.env
+scripts/migration/firebase-key.json
+scripts/migration/*firebase*.json
+scripts/migration/backup_cache/
+scripts/migration/migration_id_map.json
+scripts/migration/images_staging/
+scripts/migration/images_uploaded/
+scripts/migration/images_progress.json

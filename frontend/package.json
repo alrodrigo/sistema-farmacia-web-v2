@@ -9,7 +9,7 @@
     "lint": "oxlint",
     "test": "vitest run",
     "test:watch": "vitest",
-    "preview": "vite preview"
+    "db:types": "npx supabase gen types typescript --project-id sjskllhlwtioghlfxaef > src/types/database.types.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.117.2",

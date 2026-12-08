@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { RouterProvider } from 'react-router-dom';
 import { supabase } from './lib/supabase';
 import { useAuthStore } from './stores/authStore';
 import { router } from './routes/router';
-import { registerOnlineListener, flushPendingSales } from './features/pos/services/sales';
+import { registerOnlineListener, flushPendingSales } from './features/backoffice/pos/services/sales';
 import { GlobalErrorBoundaryClass } from './components/common/GlobalErrorBoundary';
 import ToastContainer from './components/common/ToastContainer';
 import ConfirmModal from './components/common/ConfirmModal';

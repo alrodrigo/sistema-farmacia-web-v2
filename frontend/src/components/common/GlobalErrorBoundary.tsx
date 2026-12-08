@@ -32,7 +32,8 @@ export class GlobalErrorBoundaryClass extends Component<Props, State> {
     };
 
     private handleResetToPos = () => {
-        window.location.href = '/pos';
+        const isAdmin = window.location.pathname.startsWith('/admin');
+        window.location.href = isAdmin ? '/admin/pos' : '/';
     };
 
     private handleClearCache = () => {
@@ -43,7 +44,8 @@ export class GlobalErrorBoundaryClass extends Component<Props, State> {
             } catch (e) {
                 console.error(e);
             }
-            window.location.href = '/login';
+            const isAdmin = window.location.pathname.startsWith('/admin');
+            window.location.href = isAdmin ? '/admin/login' : '/login';
         }
     };
 
@@ -67,16 +69,18 @@ export class GlobalErrorBoundaryClass extends Component<Props, State> {
 // Para usar como errorElement en react-router-dom
 export function RouterErrorBoundary() {
     const error = useRouteError() as any;
+    const isAdmin =
+        typeof window !== 'undefined' && window.location.pathname.startsWith('/admin');
 
     return (
         <ErrorDisplay
             error={error instanceof Error ? error : new Error(error?.statusText || error?.message || 'Error de enrutamiento')}
             errorInfo={null}
             onReload={() => window.location.reload()}
-            onGoPos={() => (window.location.href = '/pos')}
+            onGoPos={() => (window.location.href = isAdmin ? '/admin/pos' : '/')}
             onClearCache={() => {
                 localStorage.clear();
-                window.location.href = '/login';
+                window.location.href = isAdmin ? '/admin/login' : '/login';
             }}
         />
     );

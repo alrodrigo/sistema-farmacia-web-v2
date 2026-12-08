@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type { StateStorage } from 'zustand/middleware';
 import { get, set, del } from 'idb-keyval';
-import type { Database } from '../lib/database.types'
+import type { Database } from '@/types/database.types';
 
 //1.tipo ded fila real de products
 type ProductRow = Database['public']['Tables']['products']['Row'];

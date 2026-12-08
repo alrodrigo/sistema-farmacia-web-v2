@@ -1,33 +1,77 @@
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { useEffect, useState, Suspense } from 'react';
+import { useEffect, useState, useCallback, Suspense } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/stores/authStore';
 import { useBrandingStore, applyThemeVariables } from '@/stores/brandingStore';
-import { useStoreSettings } from '@/features/settings/hooks/useStoreSettings';
+import { useStoreSettings } from '@/features/backoffice/settings/hooks/useStoreSettings';
 import { supabase } from '@/lib/supabase';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
-import { useHasPermission } from '@/features/users/hooks/usePermissions';
+import { useHasPermission } from '@/features/backoffice/users/hooks/usePermissions';
 import { usePwaInstall } from '@/hooks/usePwaInstall';
+import { toast } from '@/stores/toastStore';
 import { PageLoader } from '@/components/common/PageLoader';
 
+/**
+ * Reproduce un aviso sonoro suave de dos notas usando Web Audio API
+ * (sin archivos externos y tolerante a políticas de autoplay del navegador).
+ */
+function playSoftNotificationSound() {
+    try {
+        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+
+        const notes = [880, 1174.66]; // A5 -> D6 suave
+        notes.forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+
+            gain.gain.setValueAtTime(0.0001, now + idx * 0.11);
+            gain.gain.exponentialRampToValueAtTime(0.06, now + idx * 0.11 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.11 + 0.24);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + idx * 0.11);
+            osc.stop(now + idx * 0.11 + 0.26);
+        });
+
+        setTimeout(() => {
+            ctx.close().catch(() => {});
+        }, 700);
+    } catch {
+        // Ignorar si el navegador bloquea reproducción automática sin gesto previo
+    }
+}
+
 const ROUTE_TITLES: Record<string, { title: string; subtitle: string; icon: string }> = {
-    '/dashboard': { title: 'Dashboard General', subtitle: 'Panel de control y rendimiento financiero', icon: 'grid_view' },
-    '/pos': { title: 'Punto de Venta (POS)', subtitle: 'Atención al cliente y facturación de turno', icon: 'point_of_sale' },
-    '/inventory': { title: 'Inventario Farmacéutico', subtitle: 'Catálogo de medicamentos, lotes y existencias', icon: 'inventory_2' },
-    '/categories': { title: 'Categorías', subtitle: 'Clasificación terapéutica y comercial', icon: 'category' },
-    '/suppliers': { title: 'Proveedores', subtitle: 'Laboratorios y distribuidores autorizados', icon: 'local_shipping' },
-    '/reports': { title: 'Reportes y Analítica', subtitle: 'Auditoría de ventas, cierres y vencimientos', icon: 'insights' },
-    '/users': { title: 'Control de Acceso', subtitle: 'Gobierno de personal, roles y seguridad', icon: 'manage_accounts' },
-    '/settings': { title: 'Configuración de la Farmacia', subtitle: 'Identidad comercial, NIT, ubicación y comprobantes térmicos', icon: 'store' },
+    '/admin/dashboard': { title: 'Dashboard General', subtitle: 'Panel de control y rendimiento financiero', icon: 'grid_view' },
+    '/admin/pos': { title: 'Punto de Venta (POS)', subtitle: 'Atención al cliente y facturación de turno', icon: 'point_of_sale' },
+    '/admin/orders': { title: 'Bandeja de Pedidos Web', subtitle: 'Verificación de pagos QR y despacho online', icon: 'shopping_cart_checkout' },
+    '/admin/store-marketing': { title: 'Gestión Comercial & Tienda', subtitle: 'Banners, promociones y zonas de delivery en La Paz', icon: 'campaign' },
+    '/admin/quotes': { title: 'Cotizaciones de Recetas', subtitle: 'Atención farmacéutica de recetas médicas y envío por WhatsApp', icon: 'prescriptions' },
+    '/admin/inventory': { title: 'Inventario Farmacéutico', subtitle: 'Catálogo de medicamentos, lotes y existencias', icon: 'inventory_2' },
+    '/admin/categories': { title: 'Categorías', subtitle: 'Clasificación terapéutica y comercial', icon: 'category' },
+    '/admin/suppliers': { title: 'Proveedores', subtitle: 'Laboratorios y distribuidores autorizados', icon: 'local_shipping' },
+    '/admin/reports': { title: 'Reportes y Analítica', subtitle: 'Auditoría de ventas, cierres y vencimientos', icon: 'insights' },
+    '/admin/users': { title: 'Control de Acceso', subtitle: 'Gobierno de personal, roles y seguridad', icon: 'manage_accounts' },
+    '/admin/settings': { title: 'Configuración de la Farmacia', subtitle: 'Identidad comercial, NIT, ubicación y comprobantes térmicos', icon: 'store' },
 };
 
 export default function MainLayout() {
     const { user, role, clearUser } = useAuthStore();
+    const queryClient = useQueryClient();
     const { systemTitle, systemSubtitle, logoType, logoIcon, logoImage, themeColor } = useBrandingStore();
     const { data: storeSettings } = useStoreSettings();
     const navigate = useNavigate();
     const location = useLocation();
     const isOnline = useOnlineStatus();
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+    const [pendingOrdersCount, setPendingOrdersCount] = useState(0);
+    const [pendingQuotesCount, setPendingQuotesCount] = useState(0);
     const { canInstall, promptInstall } = usePwaInstall();
 
     // Cerrar menú móvil automáticamente al navegar
@@ -46,6 +90,9 @@ export default function MainLayout() {
     // Permisos dinámicos vía RBAC
     const canViewDashboard = useHasPermission('dashboard:view');
     const canAccessPos = useHasPermission('pos:access');
+    const canViewOrders = useHasPermission('ecommerce:view_orders');
+    const canManageBanners = useHasPermission('ecommerce:manage_banners');
+    const canManageQuotes = useHasPermission('ecommerce:quotes');
     const canViewInventory = useHasPermission('inventory:view');
     const canViewCategories = useHasPermission('categories:view');
     const canViewSuppliers = useHasPermission('suppliers:view');
@@ -64,10 +111,107 @@ export default function MainLayout() {
         document.title = `${effectiveStoreName} - ${currentRoute.title}`;
     }, [effectiveStoreName, currentRoute.title]);
 
+    const fetchPendingCounts = useCallback(async () => {
+        if (!user) return;
+
+        if (canViewOrders) {
+            const { count } = await supabase
+                .from('online_orders')
+                .select('id', { count: 'exact', head: true })
+                .eq('status', 'pending_verification');
+            if (typeof count === 'number') setPendingOrdersCount(count);
+        } else {
+            setPendingOrdersCount(0);
+        }
+
+        if (canManageQuotes) {
+            const { count } = await supabase
+                .from('quote_requests')
+                .select('id', { count: 'exact', head: true })
+                .eq('status', 'pending');
+            if (typeof count === 'number') setPendingQuotesCount(count);
+        } else {
+            setPendingQuotesCount(0);
+        }
+    }, [user, canViewOrders, canManageQuotes]);
+
+    // Contadores iniciales y suscripción Realtime (postgres_changes) condicionada a permisos de backoffice
+    useEffect(() => {
+        if (!user || (!canViewOrders && !canManageQuotes)) {
+            setPendingOrdersCount(0);
+            setPendingQuotesCount(0);
+            return;
+        }
+
+        fetchPendingCounts();
+
+        const channel = supabase.channel(`backoffice-alerts-${user.id}`);
+
+        if (canViewOrders) {
+            channel.on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'online_orders' },
+                (payload) => {
+                    if (payload.eventType === 'INSERT') {
+                        const row = payload.new as any;
+                        const orderRef = row?.order_number ? `#${row.order_number}` : '';
+                        const customer = row?.customer_name ? ` de ${row.customer_name}` : '';
+                        toast.info(
+                            `Nuevo pedido web ${orderRef}${customer} esperando verificación QR.`,
+                            'Nuevo Pedido Web'
+                        );
+                        playSoftNotificationSound();
+                    }
+                    queryClient.invalidateQueries({ queryKey: ['online-orders'] });
+                    fetchPendingCounts();
+                }
+            );
+        }
+
+        if (canManageQuotes) {
+            channel.on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'quote_requests' },
+                (payload) => {
+                    if (payload.eventType === 'INSERT') {
+                        const row = payload.new as any;
+                        const customer = row?.customer_name ? ` de ${row.customer_name}` : '';
+                        toast.info(
+                            `Nueva receta médica${customer} lista para cotizar.`,
+                            'Nueva Cotización de Receta'
+                        );
+                        playSoftNotificationSound();
+                    }
+                    queryClient.invalidateQueries({ queryKey: ['quote-requests'] });
+                    fetchPendingCounts();
+                }
+            );
+        }
+
+        channel.subscribe();
+
+        // Sincronizar badges también cuando terminan consultas locales (aprobación/rechazo/cotización)
+        const unsubscribeCache = queryClient.getQueryCache().subscribe((event: any) => {
+            const key = event?.query?.queryKey?.[0];
+            if (
+                event?.type === 'updated' &&
+                event?.action?.type === 'success' &&
+                (key === 'online-orders' || key === 'quote-requests')
+            ) {
+                fetchPendingCounts();
+            }
+        });
+
+        return () => {
+            unsubscribeCache();
+            supabase.removeChannel(channel);
+        };
+    }, [user, canViewOrders, canManageQuotes, fetchPendingCounts, queryClient]);
+
     const handleLogout = async () => {
         await supabase.auth.signOut();
         clearUser();
-        navigate('/login');
+        navigate('/admin/login');
     };
 
     const navClass = ({ isActive }: { isActive: boolean }) =>
@@ -115,12 +259,12 @@ export default function MainLayout() {
                                 )}
                             </div>
                             <div className="flex flex-col min-w-0">
-                                <span className="text-sm font-black text-white tracking-tight truncate leading-tight uppercase">
+                                <span className="font-display text-sm font-bold text-white tracking-tight truncate leading-tight">
                                     {effectiveStoreName}
                                 </span>
                                 <div className="flex items-center gap-1.5 mt-0.5">
                                     <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
-                                    <span className="text-[10px] font-bold uppercase tracking-wider text-primary-fixed truncate">
+                                    <span className="text-[11px] font-medium text-primary-fixed truncate">
                                         {systemSubtitle || 'ERP Clinical'}
                                     </span>
                                 </div>
@@ -148,37 +292,65 @@ export default function MainLayout() {
 
                     <nav className="flex flex-col gap-1 px-3">
                         {canViewDashboard && (
-                            <NavLink to="/dashboard" className={navClass}>
+                            <NavLink to="/admin/dashboard" className={navClass}>
                                 <span className="material-symbols-outlined text-[20px] transition-transform group-hover:scale-110">grid_view</span>
                                 <span>Dashboard</span>
                             </NavLink>
                         )}
                         {canAccessPos && (
-                            <NavLink to="/pos" className={navClass}>
+                            <NavLink to="/admin/pos" className={navClass}>
                                 <span className="material-symbols-outlined text-[20px] transition-transform group-hover:scale-110">point_of_sale</span>
                                 <span>Punto de Venta / POS</span>
                             </NavLink>
                         )}
+                        {canViewOrders && (
+                            <NavLink to="/admin/orders" className={navClass}>
+                                <span className="material-symbols-outlined text-[20px] transition-transform group-hover:scale-110">shopping_cart_checkout</span>
+                                <span className="flex-1 truncate">Pedidos Web</span>
+                                {pendingOrdersCount > 0 && (
+                                    <span className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-emerald-500 text-white text-[10px] font-black shadow-sm animate-pulse">
+                                        {pendingOrdersCount > 99 ? '99+' : pendingOrdersCount}
+                                    </span>
+                                )}
+                            </NavLink>
+                        )}
+                        {canManageBanners && (
+                            <NavLink to="/admin/store-marketing" className={navClass}>
+                                <span className="material-symbols-outlined text-[20px] transition-transform group-hover:scale-110">campaign</span>
+                                <span>Tienda & Ofertas</span>
+                            </NavLink>
+                        )}
+                        {canManageQuotes && (
+                            <NavLink to="/admin/quotes" className={navClass}>
+                                <span className="material-symbols-outlined text-[20px] transition-transform group-hover:scale-110">prescriptions</span>
+                                <span className="flex-1 truncate">Cotizar Recetas</span>
+                                {pendingQuotesCount > 0 && (
+                                    <span className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black shadow-sm animate-pulse">
+                                        {pendingQuotesCount > 99 ? '99+' : pendingQuotesCount}
+                                    </span>
+                                )}
+                            </NavLink>
+                        )}
                         {canViewInventory && (
-                            <NavLink to="/inventory" className={navClass}>
+                            <NavLink to="/admin/inventory" className={navClass}>
                                 <span className="material-symbols-outlined text-[20px] transition-transform group-hover:scale-110">inventory_2</span>
                                 <span>Inventario</span>
                             </NavLink>
                         )}
                         {canViewCategories && (
-                            <NavLink to="/categories" className={navClass}>
+                            <NavLink to="/admin/categories" className={navClass}>
                                 <span className="material-symbols-outlined text-[20px] transition-transform group-hover:scale-110">category</span>
                                 <span>Categorías</span>
                             </NavLink>
                         )}
                         {canViewSuppliers && (
-                            <NavLink to="/suppliers" className={navClass}>
+                            <NavLink to="/admin/suppliers" className={navClass}>
                                 <span className="material-symbols-outlined text-[20px] transition-transform group-hover:scale-110">local_shipping</span>
                                 <span>Proveedores</span>
                             </NavLink>
                         )}
                         {canViewReports && (
-                            <NavLink to="/reports" className={navClass}>
+                            <NavLink to="/admin/reports" className={navClass}>
                                 <span className="material-symbols-outlined text-[20px] transition-transform group-hover:scale-110">insights</span>
                                 <span>Reportes</span>
                             </NavLink>
@@ -197,13 +369,13 @@ export default function MainLayout() {
 
                             <nav className="flex flex-col gap-1 px-3">
                                 {canViewSettings && (
-                                    <NavLink to="/settings" className={navClass}>
+                                    <NavLink to="/admin/settings" className={navClass}>
                                         <span className="material-symbols-outlined text-[20px] transition-transform group-hover:scale-110">store</span>
                                         <span>Datos de la Farmacia</span>
                                     </NavLink>
                                 )}
                                 {canViewUsers && (
-                                    <NavLink to="/users" className={navClass}>
+                                    <NavLink to="/admin/users" className={navClass}>
                                         <span className="material-symbols-outlined text-[20px] transition-transform group-hover:scale-110">manage_accounts</span>
                                         <span>Control de Acceso</span>
                                     </NavLink>
@@ -250,7 +422,7 @@ export default function MainLayout() {
                         <button
                             type="button"
                             onClick={() => setIsMobileMenuOpen(true)}
-                            className="lg:hidden w-9 h-9 rounded-xl bg-surface-container-low hover:bg-surface-container flex items-center justify-center text-on-surface cursor-pointer shrink-0 transition-colors"
+                            className="lg:hidden w-10 h-10 rounded-xl bg-surface-container-low hover:bg-surface-container flex items-center justify-center text-on-surface cursor-pointer shrink-0 transition-colors"
                             aria-label="Abrir menú de navegación"
                         >
                             <span className="material-symbols-outlined text-[22px]">menu</span>
@@ -260,7 +432,7 @@ export default function MainLayout() {
                             <span className="material-symbols-outlined text-[20px]">{currentRoute.icon}</span>
                         </div>
                         <div className="flex flex-col min-w-0">
-                            <h2 className="text-xs sm:text-sm font-bold text-on-surface leading-tight truncate">{currentRoute.title}</h2>
+                            <h2 className="font-display text-xs sm:text-sm font-bold text-on-surface leading-tight truncate">{currentRoute.title}</h2>
                             <span className="text-[11px] sm:text-xs text-secondary hidden md:inline leading-tight truncate">{currentRoute.subtitle}</span>
                         </div>
                     </div>
